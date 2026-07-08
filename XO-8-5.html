@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крестики-нолики 8x5 (против компьютера)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: linear-gradient(145deg, #1a2639 0%, #0d1b2a 100%);
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .game-container {
+            background: #2a3b4c;
+            border-radius: 48px;
+            padding: 30px 30px 40px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.7), inset -2px -2px 5px #1f2c38, inset 2px 2px 5px #3e5568;
+            border: 1px solid #4b627a;
+        }
+        h1 {
+            text-align: center;
+            margin: 0 0 15px 0;
+            font-weight: 400;
+            font-size: 2.4rem;
+            letter-spacing: 4px;
+            color: #f0e6d0;
+            text-shadow: 3px 3px 0 #3d5a73, 5px 5px 0 #1e2f3e;
+            word-break: keep-all;
+        }
+        .status-panel {
+            background: #1e2c3a;
+            border-radius: 60px;
+            padding: 10px 25px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #ece5d8;
+            font-weight: 500;
+            font-size: 1.3rem;
+            border: 2px solid #61738b;
+            box-shadow: inset 0 3px 8px #0f1a22;
+        }
+        .turn-indicator {
+            background: #314d63;
+            padding: 8px 30px;
+            border-radius: 40px;
+            border: 2px solid #95adc7;
+            box-shadow: 0 0 10px #aaccff;
+            font-weight: 600;
+        }
+        .restart-btn {
+            background: #4f6d7d;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            padding: 8px 25px;
+            border-radius: 40px;
+            cursor: pointer;
+            border: 2px solid #b7c9e2;
+            transition: 0.15s;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .restart-btn:hover {
+            background: #6c8fa3;
+            transform: scale(1.02);
+            border-color: #edf2fa;
+            box-shadow: 0 0 15px #b7d0ff;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 70px);
+            grid-template-rows: repeat(8, 70px);
+            gap: 10px;
+            background: #3e566b;
+            padding: 20px;
+            border-radius: 40px;
+            border: 6px solid #17212b;
+            box-shadow: inset 0 0 0 2px #5d7a97, 0 20px 25px #0f1a24;
+        }
+        .cell {
+            background: #253544;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #f3eed9;
+            text-shadow: 4px 4px 0 #1e2d39;
+            box-shadow: inset -3px -3px 6px #101a22, inset 3px 3px 6px #3e5568, 0 8px 0 #0d1a24;
+            transition: 0.07s ease;
+            cursor: pointer;
+            border: 2px solid #5c7795;
+        }
+        .cell:active:not(.disabled) {
+            transform: translateY(5px);
+            box-shadow: inset -2px -2px 4px #101a22, inset 2px 2px 4px #3e5568, 0 3px 0 #0d1a24;
+        }
+        .cell.X {
+            color: #ffe68f;
+            text-shadow: 0 0 20px #ffc107;
+        }
+        .cell.O {
+            color: #a4e0ff;
+            text-shadow: 0 0 20px #3fa2ff;
+        }
+        .cell.win-highlight {
+            background: #567d5d;
+            border-color: #ffd966;
+            box-shadow: 0 0 0 3px #ffbf00, inset -3px -3px 6px #2d5435, inset 3px 3px 6px #8fc99c;
+            transform: scale(1.02);
+        }
+        .disabled {
+            cursor: not-allowed;
+            opacity: 0.9;
+        }
+        .footer-note {
+            text-align: center;
+            color: #b7c7d6;
+            margin-top: 25px;
+            font-size: 1.1rem;
+            font-weight: 400;
+            background: #1f2e3c;
+            padding: 8px 20px;
+            border-radius: 50px;
+            display: inline-block;
+            width: auto;
+            margin-left: auto;
+            margin-right: auto;
+            border: 1px solid #4a657b;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>⋆⍟✧ 8x5 ✧⍟⋆</h1>
+    <div class="status-panel">
+        <span>🔮 ХОД:</span>
+        <span class="turn-indicator" id="turn-indicator">Пользователь (X)</span>
+        <button class="restart-btn" id="restart">↺ Новая</button>
+    </div>
+    <div class="board" id="board">
+        <!-- ячейки 8x8 будут сгенерированы js -->
+    </div>
+    <div class="footer-note" id="message-area">Твой ход. Собери 5 в ряд.</div>
+</div>
+
+<script>
+    (function() {
+        // ---------- конфигурация ----------
+        const BOARD_SIZE = 8;
+        const WIN_LENGTH = 5;
+        const EMPTY = '';
+        const PLAYER = 'X';
+        const AI_PLAYER = 'O';
+        const TIMEOUT_MS = 10000; // 10 секунд
+
+        // ---------- состояние ----------
+        let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+        let currentPlayer = PLAYER; // игрок начинает
+        let gameActive = true;
+        let aiTimeout = null;
+        let winningCells = []; // для подсветки
+
+        // DOM элементы
+        const boardEl = document.getElementById('board');
+        const turnIndicator = document.getElementById('turn-indicator');
+        const messageArea = document.getElementById('message-area');
+        const restartBtn = document.getElementById('restart');
+
+        // инициализация сетки
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${board[r][c]}`;
+                    if (!gameActive || board[r][c] !== EMPTY || currentPlayer !== PLAYER) {
+                        cell.classList.add('disabled');
+                    }
+                    if (winningCells.some(([wr, wc]) => wr === r && wc === c)) {
+                        cell.classList.add('win-highlight');
+                    }
+                    cell.textContent = board[r][c] === EMPTY ? '' : board[r][c];
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', handleCellClick);
+                    boardEl.appendChild(cell);
+                }
+            }
+            // обновим статус
+            turnIndicator.textContent = currentPlayer === PLAYER ? '🧑 Ты (X)' : '🤖 Компьютер (O)';
+            if (!gameActive) {
+                turnIndicator.textContent = '⏸ Игра окончена';
+            }
+        }
+
+        // проверка победы (возвращает массив координат выигрышной линии или пустой массив)
+        function checkWinner(boardState) {
+            const directions = [[1,0], [0,1], [1,1], [1,-1]]; // вниз, вправо, диагональ вниз-вправо, диагональ вниз-влево
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const player = boardState[r][c];
+                    if (player === EMPTY) continue;
+
+                    for (const [dr, dc] of directions) {
+                        let line = [[r, c]];
+                        // идём в положительном направлении
+                        for (let step = 1; step < WIN_LENGTH; step++) {
+                            const nr = r + dr * step;
+                            const nc = c + dc * step;
+                            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE || boardState[nr][nc] !== player) break;
+                            line.push([nr, nc]);
+                        }
+                        // идём в отрицательном направлении (чтобы покрыть всю линию, но для 5 в ряд достаточно, но нам нужна точная линия, если она ровно 5)
+                        // но для точной проверки, соберём всю линию
+                        for (let step = 1; step < WIN_LENGTH; step++) {
+                            const nr = r - dr * step;
+                            const nc = c - dc * step;
+                            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE || boardState[nr][nc] !== player) break;
+                            line.unshift([nr, nc]); // добавляем в начало
+                        }
+
+                        if (line.length >= WIN_LENGTH) {
+                            // нужно убедиться, что есть непрерывная подлиния длины WIN_LENGTH.
+                            // проще: проверяем все окна в этой линии
+                            for (let start = 0; start <= line.length - WIN_LENGTH; start++) {
+                                const candidate = line.slice(start, start + WIN_LENGTH);
+                                // проверим, что все одного игрока (уже да) и что они именно подряд идут (line и так подряд)
+                                return candidate; // возвращаем любую выигрышную пятёрку
+                            }
+                        }
+                    }
+                }
+            }
+            return []; // победителя нет
+        }
+
+        // проверка на ничью (все клетки заполнены)
+        function isDraw(boardState) {
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === EMPTY) return false;
+                }
+            }
+            return true;
+        }
+
+        // окончание игры, подсветка победителя
+        function endGame(winner, winCells = []) {
+            gameActive = false;
+            winningCells = winCells || [];
+
+            if (winner === PLAYER) {
+                messageArea.textContent = '🎉 Ты выиграл! Превосходно!';
+            } else if (winner === AI_PLAYER) {
+                messageArea.textContent = '💻 Компьютер победил. Следующий раз будет твоим!';
+            } else {
+                messageArea.textContent = '🤝 Ничья! Сыграем ещё?';
+            }
+            renderBoard();
+        }
+
+        // обработка хода игрока
+        function handleCellClick(e) {
+            if (!gameActive || currentPlayer !== PLAYER) return;
+
+            const row = parseInt(e.currentTarget.dataset.row);
+            const col = parseInt(e.currentTarget.dataset.col);
+
+            if (board[row][col] !== EMPTY) return;
+
+            // совершаем ход
+            makeMove(row, col, PLAYER);
+
+            // после хода игрока проверяем победу/ничью
+            if (!gameActive) return; // если игра завершилась победой игрока
+
+            // если игра продолжается, запускаем AI
+            if (gameActive && currentPlayer === AI_PLAYER) {
+                startAITurn();
+            }
+        }
+
+        // универсальная функция применения хода
+        function makeMove(row, col, player) {
+            if (!gameActive) return false;
+            if (board[row][col] !== EMPTY) return false;
+
+            board[row][col] = player;
+
+            // проверка победы
+            const winLine = checkWinner(board);
+            if (winLine.length > 0) {
+                endGame(player, winLine);
+                return true;
+            }
+
+            // проверка ничьей
+            if (isDraw(board)) {
+                endGame(null, []); // ничья
+                return true;
+            }
+
+            // переключение игрока
+            currentPlayer = (player === PLAYER) ? AI_PLAYER : PLAYER;
+            renderBoard();
+            return true;
+        }
+
+        // ИИ: оценка глубины — эвристика (адаптировано под линию из 5)
+        function evaluateWindow(window, player) {
+            let score = 0;
+            const opponent = player === AI_PLAYER ? PLAYER : AI_PLAYER;
+            const emptyCount = window.filter(c => c === EMPTY).length;
+            const playerCount = window.filter(c => c === player).length;
+            const opponentCount = window.filter(c => c === opponent).length;
+
+            if (playerCount > 0 && opponentCount > 0) return 0; // смешанное окно бесполезно
+
+            if (playerCount > 0) {
+                if (playerCount === 5) score += 100000; // выигрыш
+                else if (playerCount === 4 && emptyCount === 1) score += 5000;
+                else if (playerCount === 4) score += 200; // открытая четверка? но мы учли выше если с одной пустой
+                else if (playerCount === 3 && emptyCount === 2) score += 200;
+                else if (playerCount === 3) score += 30;
+                else if (playerCount === 2 && emptyCount === 3) score += 10;
+                else if (playerCount === 2) score += 5;
+                else if (playerCount === 1) score += 1;
+            } else if (opponentCount > 0) {
+                // защита: оцениваем угрозы противника
+                if (opponentCount === 5) score -= 100000; // блокируем проигрыш
+                else if (opponentCount === 4 && emptyCount === 1) score -= 5000; // срочно блокировать
+                else if (opponentCount === 4) score -= 150;
+                else if (opponentCount === 3 && emptyCount === 2) score -= 120;
+                else if (opponentCount === 3) score -= 50;
+                else if (opponentCount === 2) score -= 10;
+            }
+            return score;
+        }
+
+        // Эвристическая оценка всей доски для AI (игрока O)
+        function evaluateBoard(boardState) {
+            let totalScore = 0;
+            const rows = BOARD_SIZE;
+            const cols = BOARD_SIZE;
+
+            // горизонтали
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c <= cols - WIN_LENGTH; c++) {
+                    const window = boardState[r].slice(c, c + WIN_LENGTH);
+                    totalScore += evaluateWindow(window, AI_PLAYER);
+                }
+            }
+            // вертикали
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r <= rows - WIN_LENGTH; r++) {
+                    const window = [];
+                    for (let i = 0; i < WIN_LENGTH; i++) window.push(boardState[r + i][c]);
+                    totalScore += evaluateWindow(window, AI_PLAYER);
+                }
+            }
+            // диагонали (основные)
+            for (let r = 0; r <= rows - WIN_LENGTH; r++) {
+                for (let c = 0; c <= cols - WIN_LENGTH; c++) {
+                    const window = [];
+                    for (let i = 0; i < WIN_LENGTH; i++) window.push(boardState[r + i][c + i]);
+                    totalScore += evaluateWindow(window, AI_PLAYER);
+                }
+            }
+            // диагонали (обратные)
+            for (let r = 0; r <= rows - WIN_LENGTH; r++) {
+                for (let c = WIN_LENGTH - 1; c < cols; c++) {
+                    const window = [];
+                    for (let i = 0; i < WIN_LENGTH; i++) window.push(boardState[r + i][c - i]);
+                    totalScore += evaluateWindow(window, AI_PLAYER);
+                }
+            }
+            return totalScore;
+        }
+
+        // Минимакс с отсечением (альфа-бета) и ограничением по времени (упрощённо - фиксированная глубина)
+        function findBestMove(boardState, depth = 3, alpha = -Infinity, beta = Infinity, maximizingPlayer) {
+            // Проверка терминальных состояний (кто-то выиграл)
+            const winnerLine = checkWinner(boardState);
+            if (winnerLine.length > 0) {
+                const winner = boardState[winnerLine[0][0]][winnerLine[0][1]];
+                if (winner === AI_PLAYER) return { score: 1000000 };
+                if (winner === PLAYER) return { score: -1000000 };
+            }
+            if (isDraw(boardState)) return { score: 0 };
+
+            if (depth === 0) {
+                return { score: evaluateBoard(boardState) };
+            }
+
+            if (maximizingPlayer) { // AI (O)
+                let bestScore = -Infinity;
+                let bestMove = null;
+
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if (boardState[r][c] === EMPTY) {
+                            boardState[r][c] = AI_PLAYER;
+                            const result = findBestMove(boardState, depth - 1, alpha, beta, false);
+                            boardState[r][c] = EMPTY;
+
+                            if (result.score > bestScore) {
+                                bestScore = result.score;
+                                bestMove = [r, c];
+                            }
+                            alpha = Math.max(alpha, bestScore);
+                            if (beta <= alpha) break; // отсечение
+                        }
+                    }
+                }
+                return { move: bestMove, score: bestScore };
+            } else { // минимизирующий (игрок X)
+                let bestScore = Infinity;
+                let bestMove = null;
+
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if (boardState[r][c] === EMPTY) {
+                            boardState[r][c] = PLAYER;
+                            const result = findBestMove(boardState, depth - 1, alpha, beta, true);
+                            boardState[r][c] = EMPTY;
+
+                            if (result.score < bestScore) {
+                                bestScore = result.score;
+                                bestMove = [r, c];
+                            }
+                            beta = Math.min(beta, bestScore);
+                            if (beta <= alpha) break;
+                        }
+                    }
+                }
+                return { move: bestMove, score: bestScore };
+            }
+        }
+
+        // запуск хода компьютера с ограничением по времени
+        function startAITurn() {
+            if (!gameActive || currentPlayer !== AI_PLAYER) return;
+
+            messageArea.textContent = '🤖 Компьютер думает...';
+            renderBoard();
+
+            // защита от зависания
+            if (aiTimeout) clearTimeout(aiTimeout);
+            aiTimeout = setTimeout(() => {
+                if (gameActive && currentPlayer === AI_PLAYER) {
+                    // тайм-аут: делаем случайный ход (аварийный)
+                    console.warn('AI timeout, random move');
+                    const empty = [];
+                    for (let r=0; r<BOARD_SIZE; r++) for (let c=0; c<BOARD_SIZE; c++) if (board[r][c] === EMPTY) empty.push([r,c]);
+                    if (empty.length > 0) {
+                        const [r,c] = empty[Math.floor(Math.random() * empty.length)];
+                        makeMove(r, c, AI_PLAYER);
+                    } else {
+                        endGame(null, []); // ничья
+                    }
+                }
+                aiTimeout = null;
+            }, TIMEOUT_MS - 100); // чуть меньше 10 сек
+
+            // асинхронный вызов AI (чтобы не блокировать интерфейс)
+            setTimeout(() => {
+                if (!gameActive || currentPlayer !== AI_PLAYER) return;
+
+                // копируем текущую доску
+                const boardCopy = board.map(row => [...row]);
+                const result = findBestMove(boardCopy, 3, -Infinity, Infinity, true); // AI максимизирует
+
+                if (aiTimeout) clearTimeout(aiTimeout);
+                aiTimeout = null;
+
+                if (!gameActive || currentPlayer !== AI_PLAYER) return;
+
+                if (result.move) {
+                    const [row, col] = result.move;
+                    makeMove(row, col, AI_PLAYER);
+                } else {
+                    // нет хода? возможно ничья
+                    if (isDraw(board)) endGame(null, []);
+                }
+            }, 30); // небольшая задержка для визуального эффекта
+        }
+
+        // сброс игры
+        function restartGame() {
+            // очищаем таймер
+            if (aiTimeout) {
+                clearTimeout(aiTimeout);
+                aiTimeout = null;
+            }
+            board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+            currentPlayer = PLAYER;
+            gameActive = true;
+            winningCells = [];
+            messageArea.textContent = 'Твой ход. Собери 5 в ряд.';
+            renderBoard();
+        }
+
+        // инициализация
+        function init() {
+            restartGame(); // заполняет
+            restartBtn.addEventListener('click', restartGame);
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>
